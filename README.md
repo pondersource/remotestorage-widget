@@ -21,6 +21,12 @@ The linked-storage icon for LWS is a widget illustration. The
 [W3C Linked Web Storage Working Group](https://www.w3.org/groups/wg/lws/)
 does not publish a project mark on its group page.
 
+## Connect steps
+
+Every storage that asks for an address uses the same step: the logo at the top
+leads back to the list of storages, and a "Need help?" link under the button
+explains where to get that storage. Keep new storages to this pattern.
+
 ## Atomic connection
 
 The Atomic chooser is enabled when the app's storage adapter supplies

@@ -217,7 +217,11 @@ polygon.rs-logo-shape,
 
 .rs-state-choose .rs-main-logo,
 .rs-state-sign-in .rs-main-logo,
-.rs-state-solid .rs-main-logo {
+.rs-state-solid .rs-main-logo,
+.rs-state-choose-pod .rs-main-logo,
+.rs-state-lws .rs-main-logo,
+.rs-state-nextgraph .rs-main-logo,
+.rs-state-atomic .rs-main-logo {
   margin-left: 45%;
   float: none;
 }
@@ -226,8 +230,7 @@ polygon.rs-logo-shape,
   margin-top: 10px;
 }
 
-.rs-sign-in-form input[type=text],
-.rs-solid-form input[type=url] {
+.rs-content form input {
   padding: 15px 10px;
   display: block;
   width: 100%;
@@ -237,11 +240,7 @@ polygon.rs-logo-shape,
   border-radius: 0;
   box-shadow: none;
 }
-.rs-sign-in-form button.rs-connect,
-.rs-nextgraph-form button.rs-nextgraph-connect,
-.rs-lws-form button.rs-lws-connect,
-.rs-atomic-form button.rs-atomic-connect,
-.rs-solid-form button.rs-solid-connect {
+.rs-content form button[type=submit] {
   padding: 15px 10px;
   margin-top: 20px;
   margin-bottom: 15px;
@@ -255,22 +254,18 @@ polygon.rs-logo-shape,
   transition: box-shadow 200ms, background-color 200ms;
 }
 
-.rs-sign-in-form button.rs-connect:hover,
-.rs-solid-form button.rs-solid-connect:hover {
+.rs-content form button[type=submit]:hover {
   cursor: pointer;
   background-color: #4BCB5D;
   box-shadow: 0 1px 2px 0 rgba(0,0,0,0.1), 0 3px 8px 0 rgba(0,0,0,0.2);
 }
 
-.rs-sign-in-form button.rs-connect:active,
-.rs-solid-form button.rs-solid-connect:active {
+.rs-content form button[type=submit]:active {
   background-color: #3fb34f;
 }
 
-.rs-sign-in-form button.rs-connect:disabled,
-.rs-sign-in-form button.rs-connect:disabled:hover,
-.rs-solid-form button.rs-solid-connect:disabled,
-.rs-solid-form button.rs-solid-connect:disabled:hover {
+.rs-content form button[type=submit]:disabled,
+.rs-content form button[type=submit]:disabled:hover {
   background-color: #aaa;
 }
 
@@ -391,7 +386,11 @@ polygon.rs-logo-shape,
   }
   .rs-state-choose,
   .rs-state-sign-in,
-  .rs-state-solid {
+  .rs-state-solid,
+  .rs-state-choose-pod,
+  .rs-state-lws,
+  .rs-state-nextgraph,
+  .rs-state-atomic {
     position: fixed;
     top: 0;
     left: 0;
@@ -436,7 +435,10 @@ polygon.rs-logo-shape,
 }
 
 .rs-widget [hidden] { display: none !important; }
-.rs-solid-form input { font-size: 1rem; }
+.rs-content form input { font-size: 1rem; }
+.rs-content form label { display: block; margin: 10px 0 4px; }
+/* The Atomic step is taller than the others: two fields and an approval link. */
+.rs-box-atomic.rs-selected:not([aria-hidden=true]) { max-height: 80vh; overflow-y: auto; }
 .rs-box-choose-pod.rs-selected { max-height: 80vh; overflow-y: auto; }
 
 /* Extra backends share the provider chooser and connected/sync controls. */
@@ -447,7 +449,6 @@ polygon.rs-logo-shape,
 .rs-widget.rs-backend-onedrive .rs-onedrive-mark,
 .rs-widget.rs-backend-atomic .rs-atomic-mark,
 .rs-widget.rs-backend-nextgraph .rs-nextgraph-mark { display: block; }
-.rs-lws-form input[type=url], .rs-atomic-form input, .rs-nextgraph-form input[type=url] { padding: 15px 10px; display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: 1rem; }
 
 .rs-nextgraph-import { padding: 12px; max-width: 280px; font-size: 14px; }
 .rs-nextgraph-import input { display: block; width: 100%; margin-top: 8px; font-size: 1rem; }
