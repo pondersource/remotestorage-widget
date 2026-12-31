@@ -192,6 +192,47 @@ class Widget {
     this.rsWidget.classList.add(`rs-state-${state || this.state}`);
 
     this.state = state;
+    this.updateBackControl();
+  }
+
+  /**
+   * Whether the logo leads back to the list of storages: on every step that
+   * follows a choice from that list.
+   *
+   * @private
+   */
+  canGoBack () {
+    return this.hasStorageChoice() &&
+      ['sign-in', 'solid', 'choose-pod', 'lws', 'nextgraph', 'atomic'].includes(this.state);
+  }
+
+  /**
+   * Make the logo reachable by keyboard and screen readers when it goes back.
+   *
+   * @private
+   */
+  updateBackControl () {
+    if (this.canGoBack()) {
+      this.rsLogo.setAttribute('role', 'button');
+      this.rsLogo.setAttribute('tabindex', '0');
+      this.rsLogo.setAttribute('aria-label', 'Back to the list of storages');
+    } else {
+      for (const name of ['role', 'tabindex', 'aria-label']) this.rsLogo.removeAttribute(name);
+    }
+  }
+
+  /**
+   * Leave a storage's connect step and show the list of storages again.
+   *
+   * @private
+   */
+  goBack () {
+    this.atomicRequest?.abort();
+    this.rsAtomicApprove.hidden = true;
+    for (const message of [this.rsAtomicStatus, this.rsAtomicError, this.rsLWSError, this.rsNextGraphError]) {
+      message.textContent = '';
+    }
+    this.showChooseOrSignIn();
   }
 
   /**
@@ -322,6 +363,7 @@ class Widget {
     this.solidEnabled = providers.length > 0 || this.solidProviders.allowAnyProvider === true;
     this.rsChooseSolidButton.hidden = !this.solidEnabled;
     this.rsSolidForm.hidden = !this.solidProviders.allowAnyProvider;
+    this.rsSolidForm.querySelector('.rs-small-headline').hidden = providers.length === 0;
 
     this.rsSignInForm = this.parentContainerEl.querySelector('.rs-sign-in-form');
     this.rsAddressInput = this.rsSignInForm.querySelector('input[name=rs-user-address]');
@@ -621,12 +663,17 @@ class Widget {
       this.rsBackdrop.classList.add('visible');
     }
     // choose backend only if some providers are declared
-    if ((this.rs.apiKeys && Object.keys(this.rs.apiKeys).length > 0) ||
-    this.solidEnabled || this.rs.lws || this.rs.onedrive || this.rs.nextgraph || this.rs.atomic?.requestAppKey) {
-      this.setState('choose');
-    } else {
-      this.setState('sign-in');
-    }
+    this.setState(this.hasStorageChoice() ? 'choose' : 'sign-in');
+  }
+
+  /**
+   * Whether there is any storage to choose besides remoteStorage.
+   *
+   * @private
+   */
+  hasStorageChoice () {
+    return !!((this.rs.apiKeys && Object.keys(this.rs.apiKeys).length > 0) ||
+      this.solidEnabled || this.rs.lws || this.rs.onedrive || this.rs.nextgraph || this.rs.atomic?.requestAppKey);
   }
 
   setClickHandlers () {
@@ -640,13 +687,6 @@ class Widget {
     this.rsAtomicForm.addEventListener('submit', event => {
       event.preventDefault();
       void this.requestAtomicAccess();
-    });
-    this.rsAtomicForm.querySelector('.rs-atomic-back').addEventListener('click', () => {
-      this.atomicRequest?.abort();
-      this.rsAtomicApprove.hidden = true;
-      this.rsAtomicStatus.textContent = '';
-      this.rsAtomicError.textContent = '';
-      this.showChooseOrSignIn();
     });
     this.rsChooseNextGraphButton.addEventListener('click', () => {
       this.rsNextGraphError.textContent = '';
@@ -662,7 +702,6 @@ class Widget {
         if (bounds.top < 0 || bounds.bottom > window.innerHeight) this.rsNextGraphForm.scrollIntoView({ block: 'nearest' });
       });
     });
-    this.parentContainerEl.querySelector('.rs-nextgraph-back').addEventListener('click', () => this.showChooseOrSignIn());
     this.rsNextGraphForm.addEventListener('submit', async event => {
       event.preventDefault();
       const button = this.rsNextGraphForm.querySelector('[type=submit]');
@@ -731,7 +770,6 @@ class Widget {
     this.rsChooseLWSButton.addEventListener('click', () => {
       this.setState('lws'); this.rsLWSForm.elements['rs-lws-address'].focus();
     });
-    this.parentContainerEl.querySelector('.rs-lws-back').addEventListener('click', () => this.showChooseOrSignIn());
     this.rsChooseOneDriveButton.addEventListener('click', async () => {
       this.rsChooseOneDriveButton.disabled = true; this.rsStorageError.textContent = '';
       try { await this.rs.onedrive.connect(); }
@@ -778,8 +816,15 @@ class Widget {
     // Clicks on the widget stop the above event
     this.rsWidget.addEventListener('click', e => e.stopPropagation() );
 
-    // Click on the logo to toggle the widget's open/close state
-    this.rsLogo.addEventListener('click', () => this.toggle() );
+    // Click on the logo to go back to the list of storages from a connect step,
+    // and otherwise to toggle the widget's open/close state
+    this.rsLogo.addEventListener('click', () => this.canGoBack() ? this.goBack() : this.toggle());
+    this.rsLogo.addEventListener('keydown', event => {
+      if (!this.canGoBack() || (event.key !== 'Enter' && event.key !== ' ')) return;
+      event.preventDefault();
+      this.goBack();
+      this.rsChooseRemoteStorageButton.focus();
+    });
   }
 
   /**

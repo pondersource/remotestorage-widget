@@ -162,7 +162,7 @@ test('LWS connection, retry and navigation use the shared widget',async t=>{
  assert.equal(await p.locator('.rs-lws-connect').isEnabled(),true);
  await p.evaluate(()=>window.failLWS=false);await p.locator('.rs-lws-connect').click();
  assert.ok((await p.evaluate(()=>calls)).some(call=>call[0]==='lws-connect'));
- await p.locator('.rs-lws-back').click();assert.equal(await p.locator('.rs-choose-lws').isVisible(),true);
+ await p.locator('.rs-widget-icon').click();assert.equal(await p.locator('.rs-choose-lws').isVisible(),true);
 });
 
 test('OneDrive popup errors remain recoverable in the provider chooser',async t=>{
@@ -217,7 +217,7 @@ test('Atomic requests a revocable app key for the chosen server', async t => {
   assert.equal(hosted.searchParams.get('write'), '1');
   assert.equal(hosted.searchParams.get('target'), drive);
 
-  await page.getByRole('button', { name: 'Other storage' }).click();
+  await page.getByRole('button', { name: 'Back to the list of storages' }).click();
   await page.getByRole('button', { name: 'Atomic', exact: true }).click();
   await server.fill('https://your-node.example');
   await page.getByRole('button', { name: 'Create app key' }).click();
@@ -323,7 +323,7 @@ test('guest handoff waits for preflight, cancellation and failure preserve retry
  assert.match(await p.locator('.rs-nextgraph-error').innerText(), /Save your guest backup first/);
  await button.click(); await p.evaluate(() => finishPreflight());
  await p.waitForFunction(() => calls.length === 1);
- await p.locator('.rs-nextgraph-back').click();
+ await p.locator('.rs-widget-icon').click();
  await p.locator('.rs-export-guest').click();
  assert.match(await p.locator('.rs-storage-error').innerText(), /Guest database unavailable/);
  assert.equal(await p.locator('.rs-export-guest').isEnabled(), true);
@@ -375,7 +375,7 @@ test('NextGraph wallet form defaults to nextgraph.net and submits the chosen ser
  await p.locator('[name=rs-nextgraph-wallet]').fill('https://wallet.example.test');
  await p.locator('.rs-nextgraph-connect').click();
  assert.deepEqual(await p.evaluate(() => calls), [['wallet','https://wallet.example.test']]);
- await p.locator('.rs-nextgraph-back').click();
+ await p.locator('.rs-widget-icon').click();
  await p.locator('.rs-choose-nextgraph').click();
  assert.equal(await p.locator('[name=rs-nextgraph-wallet]').inputValue(),'https://wallet.example.test');
  await p.evaluate(() => { rs.nextgraph.getWalletURL = () => 'https://remembered.example.test'; widget.destroy(); widget.attach('widget'); });
@@ -403,8 +403,68 @@ test('the NextGraph form stays in view after a tall chooser collapses on a scrol
  });
  assert.equal(await p.locator('[name=rs-nextgraph-wallet]').evaluate(el=>el===document.activeElement),true);
  await p.locator('[name=rs-nextgraph-wallet]').fill('https://wallet.example.test');
- await p.locator('.rs-nextgraph-back').click();
+ await p.locator('.rs-widget-icon').click();
  await p.locator('.rs-choose-nextgraph').click();
  await p.waitForFunction(() => document.querySelector('.rs-nextgraph-form').getBoundingClientRect().top>=0);
  assert.equal(await p.locator('[name=rs-nextgraph-wallet]').inputValue(),'https://wallet.example.test');
+});
+
+for (const skipInitial of [true, false]) {
+  test(`every storage step goes back from the logo and offers help (skipInitial: ${skipInitial})`, async t => {
+    const page = await open(t);
+    await page.evaluate(skipInitial => {
+      rs.lws = {}; rs.nextgraph = {}; rs.atomic = { requestAppKey() {} };
+      widget.destroy();
+      widget = new Widget(rs, { solidProviders: { allowAnyProvider: true }, skipInitial, leaveOpen: true });
+      widget.attach('widget');
+      if (!skipInitial) document.querySelector('.rs-box-initial').click();
+    }, skipInitial);
+    const logo = page.locator('.rs-widget-icon');
+    assert.equal(await logo.getAttribute('role'), null);
+
+    const steps = {
+      rs: ['sign-in', 'https://remotestorage.io/get/'],
+      solid: ['solid', 'https://solidproject.org/get_a_pod'],
+      lws: ['lws', 'https://pondersource.com/lws/'],
+      nextgraph: ['nextgraph', 'https://docs.nextgraph.org/en/getting-started/'],
+      atomic: ['atomic', 'https://atomic.place/']
+    };
+    for (const [choice, [state, helpURL]] of Object.entries(steps)) {
+      await page.locator('.rs-choose-' + choice).click();
+      const box = page.locator('.rs-box-' + state);
+      const help = box.getByRole('link', { name: 'Need help?' });
+      assert.equal(await help.getAttribute('href'), helpURL, state);
+      assert.ok(await help.isVisible(), state);
+      assert.equal(await page.getByRole('button', { name: 'Other storage' }).count(), 0);
+      // The step is not cut off: the help link lies inside the box.
+      await page.waitForFunction(state => {
+        const box = document.querySelector('.rs-box-' + state);
+        return box.getAnimations().length === 0 &&
+          box.querySelector('.rs-help').getBoundingClientRect().bottom <= box.getBoundingClientRect().bottom;
+      }, state);
+      await logo.click();
+      await page.locator('.rs-choose-rs').waitFor();
+      assert.equal(await page.locator('.rs-box-choose').getAttribute('aria-hidden'), 'false', state);
+    }
+
+    await page.locator('.rs-choose-lws').click();
+    await logo.press('Enter');
+    assert.equal(await page.locator('.rs-box-choose').getAttribute('aria-hidden'), 'false');
+    assert.equal(await page.evaluate(() => document.activeElement.className.includes('rs-choose-rs')), true);
+  });
+}
+
+test('without other storages the logo still closes the remoteStorage step', async t => {
+  const page = await open(t);
+  await page.evaluate(() => {
+    widget.destroy();
+    rs.apiKeys = {}; delete rs.solid;
+    widget = new Widget(rs, { leaveOpen: true });
+    widget.attach('widget');
+    document.querySelector('.rs-box-initial').click();
+  });
+  assert.equal(await page.locator('.rs-box-sign-in').getAttribute('aria-hidden'), 'false');
+  assert.equal(await page.locator('.rs-widget-icon').getAttribute('role'), null);
+  await page.locator('.rs-widget-icon').click();
+  assert.equal(await page.locator('.rs-box-initial').getAttribute('aria-hidden'), 'false');
 });
